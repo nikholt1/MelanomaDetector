@@ -1,0 +1,120 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>CNN Image Scanner</title>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        button {
+            margin: 10px;
+            padding: 10px 20px;
+        }
+
+        .images {
+            display: flex;
+            width: 50%;
+        }
+
+        .images div {
+            width: 50%;
+        }
+
+        .images img {
+            width: 100%;
+            height: auto;
+        }
+
+        h2 {
+            text-align: center;
+        }
+
+        #status {
+            text-align: center;
+            margin: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <button id="refreshButton" onclick="refreshImages()">Refresh</button>
+
+    <p id="status">Waiting for image...</p>
+
+    <div class="images">
+
+        <div>
+            <h2>Original Image</h2>
+            <img id="originalImage">
+        </div>
+
+        <div>
+            <h2>Grad-CAM</h2>
+            <img id="gradcamImage">
+        </div>
+
+    </div>
+
+    <script>
+
+        async function refreshImages() {
+
+            const button = document.getElementById("refreshButton");
+            const status = document.getElementById("status");
+
+            button.disabled = true;
+            status.textContent = "Loading latest image...";
+
+            try {
+
+                const response = await fetch("/latest-image", {
+                    cache: "no-store"
+                });
+
+                if (!response.ok) {
+
+                    if (response.status === 404) {
+                        status.textContent = "No images received yet.";
+                        return;
+                    }
+
+                    throw new Error("Failed to fetch images");
+                }
+
+                const data = await response.json();
+
+                document.getElementById("originalImage").src =
+                    "data:image/png;base64," + data.original;
+
+                document.getElementById("gradcamImage").src =
+                    "data:image/png;base64," + data.gradcam;
+
+                status.textContent =
+                    "Malignant score: " + data.prediction.toFixed(4) +
+                    " | Percentage: " + (data.prediction * 100).toFixed(2) + "%";
+
+            } catch (error) {
+
+                status.textContent = "Error: " + error.message;
+
+            } finally {
+
+                button.disabled = false;
+            }
+        }
+
+        // Load the newest image when the website opens
+        refreshImages();
+
+    </script>
+
+</body>
+</html>

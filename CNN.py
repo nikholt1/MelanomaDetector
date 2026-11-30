@@ -79,6 +79,59 @@ def start_gui():
     root.mainloop()
 
 
+
+
+@app.route('/grey-scale', methods=['POST'])
+def grey_scale():
+
+    image_bytes = request.get_data()
+
+    if not image_bytes:
+        return jsonify({'error': 'No image received'}), 400
+
+    # Convert bytes to PIL image
+    image = Image.open(BytesIO(image_bytes))
+
+    # Resize to 224x224
+    image = image.convert("RGB").resize((224, 224))
+
+    # Convert to grayscale
+    grey_image = image.convert("L")
+
+    # Convert image to NumPy array
+    pixel_array = np.array(grey_image)
+
+    pixels = []
+
+    pixel_number = 0
+
+    # Process pixels row by row
+    for y, row in enumerate(pixel_array):
+
+        for x, grey_value in enumerate(row):
+
+            # Convert grayscale 0-255 to blackness 0-100
+            blackness = round(
+                100 - (int(grey_value) / 255 * 100), 2
+            )
+
+            pixels.append({
+                "pixelNumber": pixel_number,
+                "x": x,
+                "y": y,
+                "blackness": blackness
+            })
+
+            pixel_number += 1
+
+    return jsonify({
+        "width": 224,
+        "height": 224,
+        "totalPixels": len(pixels),
+        "pixels": pixels
+    })
+
+
 if __name__ == '__main__':
 
     server = Thread(
