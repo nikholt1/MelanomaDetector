@@ -19,7 +19,7 @@ import base64
 
 app = Flask(__name__)
 
-model = tf.keras.models.load_model("./model/melanoma_model.keras")
+model = tf.keras.models.load_model("./model/melanoma_model2.keras")
 model.summary()
 
 
@@ -33,7 +33,7 @@ result_lock = Lock()
 # --------------------------------------------------
 
 def build_grad_model():
-    inputs = tf.keras.Input(shape=(224, 224, 3))
+    inputs = tf.keras.Input(shape=(256, 256, 3))
 
     x = inputs
     conv_outputs = None
@@ -44,11 +44,11 @@ def build_grad_model():
 
         x = layer(x)
 
-        if layer.name == "conv2d_8":
+        if layer.name == "conv2d_1":
             conv_outputs = x
 
     if conv_outputs is None:
-        raise ValueError("Could not find conv2d_8")
+        raise ValueError("Could not find conv2d_1")
 
     return tf.keras.Model(
         inputs=inputs,
@@ -66,7 +66,7 @@ grad_model = build_grad_model()
 def prepare_image(image_bytes):
     image = Image.open(BytesIO(image_bytes))
     image = ImageOps.exif_transpose(image)
-    image = image.convert("RGB").resize((224, 224))
+    image = image.convert("RGB").resize((256, 256))
 
     image_array = tf.keras.utils.img_to_array(image)
     image_array = np.expand_dims(image_array, axis=0)
@@ -330,8 +330,8 @@ def grey_scale():
                 pixel_number += 1
 
         return jsonify({
-            "width": 224,
-            "height": 224,
+            "width": 256,
+            "height": 256,
             "totalPixels": len(pixels),
             "pixels": pixels
         })
