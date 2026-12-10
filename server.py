@@ -23,14 +23,11 @@ model = tf.keras.models.load_model("./model/melanoma_model2.keras")
 model.summary()
 
 
-# Stores the most recently processed image
 latest_result = None
 result_lock = Lock()
 
 
-# --------------------------------------------------
-# GRAD-CAM MODEL
-# --------------------------------------------------
+
 
 def build_grad_model():
     inputs = tf.keras.Input(shape=(256, 256, 3))
@@ -59,9 +56,6 @@ def build_grad_model():
 grad_model = build_grad_model()
 
 
-# --------------------------------------------------
-# IMAGE PREPARATION
-# --------------------------------------------------
 
 def prepare_image(image_bytes):
     image = Image.open(BytesIO(image_bytes))
@@ -75,9 +69,7 @@ def prepare_image(image_bytes):
     return image, image_array
 
 
-# --------------------------------------------------
-# GRAD-CAM
-# --------------------------------------------------
+
 
 def generate_grad_cam(image_array):
 
@@ -121,21 +113,16 @@ def generate_grad_cam(image_array):
     return heatmap.numpy()
 
 
-# --------------------------------------------------
-# GRAD-CAM OVERLAY
-# --------------------------------------------------
+
 
 def create_gradcam_overlay(original_image, heatmap):
 
     heatmap = np.clip(heatmap, 0, 1)
 
-    # Increase visibility of weaker activations
     heatmap = np.power(heatmap, 0.65)
 
-    # Normalize heatmap
     heatmap = heatmap / (heatmap.max() + 1e-8)
 
-    # Convert to 8-bit grayscale
     heatmap = np.uint8(255 * heatmap)
 
     heatmap_image = Image.fromarray(heatmap, mode="L")
@@ -178,7 +165,6 @@ def create_gradcam_overlay(original_image, heatmap):
         mode="RGB"
     )
 
-    # Blend heatmap with original image
     return Image.blend(
         original_image.convert("RGB"),
         colored_heatmap,
@@ -186,18 +172,14 @@ def create_gradcam_overlay(original_image, heatmap):
     )
 
 
-# --------------------------------------------------
-# WEBSITE
-# --------------------------------------------------
+
 
 @app.route('/')
 def index():
     return render_template("index.html")
 
 
-# --------------------------------------------------
-# LATEST IMAGE ENDPOINT
-# --------------------------------------------------
+
 
 @app.route('/latest-image', methods=['GET'])
 def get_latest_image():
@@ -213,9 +195,7 @@ def get_latest_image():
     return jsonify(result)
 
 
-# --------------------------------------------------
-# CNN ENDPOINT
-# --------------------------------------------------
+
 
 @app.route('/cnn/return', methods=['POST'])
 def return_verdict():
@@ -246,15 +226,12 @@ def return_verdict():
             heatmap
         )
 
-        # Encode original image
         original_buffer = BytesIO()
         original_image.save(original_buffer, format="PNG")
 
-        # Encode Grad-CAM image
         gradcam_buffer = BytesIO()
         gradcam_image.save(gradcam_buffer, format="PNG")
 
-        # Convert image bytes to Base64
         original_base64 = base64.b64encode(
             original_buffer.getvalue()
         ).decode("utf-8")
@@ -263,7 +240,6 @@ def return_verdict():
             gradcam_buffer.getvalue()
         ).decode("utf-8")
 
-        # Save latest result
         with result_lock:
 
             latest_result = {
@@ -288,66 +264,7 @@ def return_verdict():
         }), 500
 
 
-# --------------------------------------------------
-# GREYSCALE ENDPOINT
-# --------------------------------------------------
 
-@app.route('/grey-scale', methods=['POST'])
-def grey_scale():
-
-    image_bytes = request.get_data()
-
-    if not image_bytes:
-        return jsonify({'error': 'No image received'}), 400
-
-    try:
-
-        image, _ = prepare_image(image_bytes)
-
-        grey_image = image.convert("L")
-        pixel_array = np.array(grey_image)
-
-        pixels = []
-
-        pixel_number = 0
-
-        for y, row in enumerate(pixel_array):
-
-            for x, grey_value in enumerate(row):
-
-                blackness = round(
-                    100 - (int(grey_value) / 255 * 100),
-                    2
-                )
-
-                pixels.append({
-                    "pixelNumber": pixel_number,
-                    "x": x,
-                    "y": y,
-                    "blackness": blackness
-                })
-
-                pixel_number += 1
-
-        return jsonify({
-            "width": 256,
-            "height": 256,
-            "totalPixels": len(pixels),
-            "pixels": pixels
-        })
-
-    except Exception as error:
-
-        print(f"Grayscale processing error: {error}")
-
-        return jsonify({
-            'error': str(error)
-        }), 400
-
-
-# --------------------------------------------------
-# START SERVER
-# --------------------------------------------------
 
 if __name__ == '__main__':
 
